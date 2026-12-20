@@ -303,12 +303,10 @@ export default function DashboardShell() {
               <Bell size={18} strokeWidth={1.5} />
             </button>
             <div className="hidden h-7 w-px bg-[#382C27]/10 sm:block" />
-            <button className="flex items-center gap-2 text-xs">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E7DFD5] font-[family-name:var(--font-cormorant)] text-lg">
-                V
-              </span>
-              <span className="hidden sm:block">My account</span>
-            </button>
+            <div className="flex items-center gap-3">
+  <UserButton />
+  <span className="hidden text-xs sm:block">My account</span>
+</div>
           </div>
         </header>
 
