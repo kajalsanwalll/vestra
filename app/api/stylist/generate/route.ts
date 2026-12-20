@@ -50,16 +50,16 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Read the user's preferences
+    // 2. Read preferences and previous combinations
     const body = await request.json();
     const { occasion, vibe } = body;
 
-    const excludeIds = Array.isArray(body.excludeIds)
-  ? body.excludeIds.filter(
-      (id: unknown): id is string => typeof id === "string"
-    )
-  : [];
-
+    const excludeOutfits = Array.isArray(body.excludeOutfits)
+      ? body.excludeOutfits.filter(
+          (signature: unknown): signature is string =>
+            typeof signature === "string"
+        )
+      : [];
 
     if (
       typeof occasion !== "string" ||
@@ -107,16 +107,15 @@ export async function POST(request: Request) {
 
     if (wardrobe.length < 2) {
       return NextResponse.json(
-        { error: "Add at least two available wardrobe items before generating an outfit." },
+        {
+          error:
+            "Add at least two available wardrobe items before generating an outfit.",
+        },
         { status: 400 }
       );
     }
 
-    const availableWardrobe = wardrobe.filter(
-    (item) => !excludeIds.includes(item.id)
-    );
-
-    // 5. Give Gemini the wardrobe and ask it to combine existing pieces
+    // 5. Prepare wardrobe data for Gemini
     const wardrobeForAI = wardrobe.map((item) => ({
       id: item.id,
       name: item.name,
@@ -129,8 +128,8 @@ export async function POST(request: Request) {
       occasions: item.occasions,
     }));
 
-    
-const prompt = `
+    // 6. Build the styling prompt
+    const prompt = `
 You are VESTRA, a highly thoughtful personal fashion stylist.
 
 Your task is to create ONE cohesive, wearable outfit using ONLY the user's actual wardrobe.
@@ -140,6 +139,9 @@ PREFERRED AESTHETIC: ${vibe}
 
 USER'S WARDROBE:
 ${JSON.stringify(wardrobeForAI, null, 2)}
+
+PREVIOUSLY GENERATED OUTFITS (item IDs sorted alphabetically):
+${JSON.stringify(excludeOutfits)}
 
 STYLING PRINCIPLES:
 
@@ -158,16 +160,19 @@ STYLING PRINCIPLES:
 4. For ONE_PIECE, select exactly one DRESS instead.
 5. Never combine a dress with a top or bottom.
 6. Shoes, outerwear, bags and accessories are optional.
-7. Only add optional pieces if they improve the outfit.
+7. Only add optional pieces if they genuinely improve the outfit.
 8. Consider color harmony, patterns, materials, season and occasion.
 9. Never select an item that is not in the supplied wardrobe.
 10. Never invent missing pieces.
 11. Return a distinctive outfit name and a useful explanation.
 12. Do not recommend the same piece in multiple roles.
+13. You may reuse individual wardrobe items from previous recommendations.
+14. However, do not recreate any exact combination listed in the previous outfits.
+15. Explore different pairings, footwear, outerwear and accessories.
+16. If there are no new combinations possible, return the best possible outfit rather than inventing items.
 
 Return only valid JSON matching the required schema.
 `;
-
 
     const response = await gemini.models.generateContent({
       model: "gemini-3.5-flash-lite",
@@ -186,7 +191,7 @@ Return only valid JSON matching the required schema.
 
     const recommendation = JSON.parse(responseText);
 
-    // 6. Validate the returned IDs against this user's actual wardrobe
+    // 7. Validate returned IDs against the user's actual wardrobe
     const wardrobeMap = new Map(
       wardrobe.map((item) => [item.id, item])
     );
@@ -210,7 +215,7 @@ Return only valid JSON matching the required schema.
       throw new Error("The AI returned invalid wardrobe item IDs.");
     }
 
-    // 7. Validate the outfit structure
+    // 8. Validate outfit structure and item categories
     if (recommendation.outfitType === "SEPARATES") {
       if (
         !recommendation.topId ||
@@ -239,7 +244,27 @@ Return only valid JSON matching the required schema.
       throw new Error("The AI returned an unknown outfit type.");
     }
 
-    // 8. Return the actual database items, including their image URLs
+    // 9. Validate optional item categories
+    const optionalSlots = [
+      { id: recommendation.shoesId, category: "SHOES" },
+      { id: recommendation.outerwearId, category: "OUTERWEAR" },
+      { id: recommendation.bagId, category: "BAGS" },
+      ...recommendation.accessoryIds.map((id: string) => ({
+        id,
+        category: "ACCESSORIES",
+      })),
+    ];
+
+    for (const slot of optionalSlots) {
+      if (
+        slot.id &&
+        wardrobeMap.get(slot.id)?.category !== slot.category
+      ) {
+        throw new Error("The AI selected an invalid optional item category.");
+      }
+    }
+
+    // 10. Return actual wardrobe items with their image URLs
     const outfitItemIds = [
       recommendation.topId,
       recommendation.bottomId,
@@ -253,6 +278,19 @@ Return only valid JSON matching the required schema.
     const selectedItems = outfitItemIds.map((id) =>
       wardrobeMap.get(id)
     );
+
+    // 11. Check whether the exact combination was already generated
+    const signature = [...selectedIds].sort().join(",");
+
+    if (excludeOutfits.includes(signature)) {
+      return NextResponse.json(
+        {
+          error:
+            "We've explored this combination already. Try generating again!",
+        },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       outfit: {

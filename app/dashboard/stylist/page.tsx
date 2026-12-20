@@ -54,7 +54,7 @@ export default function StylistPage() {
   const [outfit, setOutfit] = useState<Outfit | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [previousOutfits, setPreviousOutfits] = useState<string[][]>([]);
+  const [previousOutfits, setPreviousOutfits] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -75,7 +75,7 @@ export default function StylistPage() {
         body: JSON.stringify({
          occasion,
           vibe,
-         excludeIds: previousOutfits.flat(),
+         excludeOutfits: previousOutfits,
         }),
       });
 
@@ -87,10 +87,15 @@ export default function StylistPage() {
 
       setOutfit(data.outfit);
 
-      setPreviousOutfits((previous) => [
-      ...previous,
-      data.outfit.items.map((item: OutfitItem) => item.id),
-      ]);
+      const signature = data.outfit.items
+  .map((item: OutfitItem) => item.id)
+  .sort()
+  .join(",");
+
+setPreviousOutfits((previous) => [
+  ...previous,
+  signature,
+]);
     } catch (err) {
       setError(
         err instanceof Error
