@@ -562,11 +562,6 @@ export default function DashboardShell({
                       your world.
                     </span>
                   </h1>
-
-                  <p className="mt-3 max-w-lg text-xs leading-6 text-[#82766D]">
-                    Every piece you own, all in one place. Organise
-                    your collection and discover new ways to wear it.
-                  </p>
                 </div>
 
                 <button
@@ -579,66 +574,12 @@ export default function DashboardShell({
                 </button>
               </section>
 
-              {/* Wardrobe statistics */}
-              <section className="mt-10 grid gap-3 sm:grid-cols-3">
-                <div className="border border-[#382C27]/10 bg-[#EFEAE2] p-5 sm:p-6">
-                  <p className="text-[9px] uppercase tracking-[0.2em] text-[#82766D]">
-                    Total wardrobe pieces
-                  </p>
-
-                  <p className="mt-5 font-[family-name:var(--font-cormorant)] text-5xl">
-                    {items.length.toString().padStart(2, "0")}
-                  </p>
-
-                  <p className="mt-2 text-[10px] text-[#A3978D]">
-                    Pieces in your collection
-                  </p>
-                </div>
-
-                <div className="border border-[#382C27]/10 bg-[#EFEAE2] p-5 sm:p-6">
-                  <p className="text-[9px] uppercase tracking-[0.2em] text-[#82766D]">
-                    Categories explored
-                  </p>
-
-                  <p className="mt-5 font-[family-name:var(--font-cormorant)] text-5xl">
-                    {categories
-                      .filter(
-                        (category) =>
-                          category.name !== "All pieces" &&
-                          categoryCount(category.name) > 0
-                      )
-                      .length.toString()
-                      .padStart(2, "0")}
-                  </p>
-
-                  <p className="mt-2 text-[10px] text-[#A3978D]">
-                    Categories with items
-                  </p>
-                </div>
-
-                <div className="border border-[#382C27]/10 bg-[#EFEAE2] p-5 sm:p-6">
-                  <p className="text-[9px] uppercase tracking-[0.2em] text-[#82766D]">
-                    Your style journey
-                  </p>
-
-                  <p className="mt-5 font-[family-name:var(--font-cormorant)] text-3xl italic">
-                    Just beginning.
-                  </p>
-
-                  <p className="mt-2 text-[10px] text-[#A3978D]">
-                    Every great look starts somewhere
-                  </p>
-                </div>
-              </section>
+              
 
               {/* Upload area */}
               <section className="mt-12">
                 <div className="mb-5 flex items-end justify-between gap-4">
                   <div>
-                    <p className="text-[9px] uppercase tracking-[0.25em] text-[#907968]">
-                      Build your collection
-                    </p>
-
                     <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-3xl">
                       Bring your wardrobe in.
                     </h2>
