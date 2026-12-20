@@ -333,16 +333,37 @@ export async function POST(request: Request) {
     // Keep the Cloudinary image temporarily.
     // The user will confirm the AI details before saving.
 
-    uploadedPublicId = null;
+    // Get the authenticated user's database record.
+const user = await getUser(userId);
 
-    return NextResponse.json(
-      {
-        imageUrl,
-        cloudinaryPublicId,
-        analysis,
-      },
-      { status: 200 }
-    );
+// Automatically save the AI-recognised clothing item to Neon.
+const item = await prisma.wardrobeItem.create({
+  data: {
+    userId: user.id,
+    name: analysis.name,
+    category: analysis.category,
+    imageUrl,
+    cloudinaryPublicId,
+    color: analysis.color,
+    secondaryColors: analysis.secondaryColors,
+    pattern: analysis.pattern,
+    material: analysis.material,
+    seasons: analysis.seasons,
+    occasions: analysis.occasions,
+  },
+});
+
+// The image and database record are now successfully saved.
+// Prevent the catch block from deleting the Cloudinary image.
+uploadedPublicId = null;
+
+return NextResponse.json(
+  {
+    item,
+    analysis,
+  },
+  { status: 201 }
+);
   } catch (error) {
     console.error("Wardrobe analysis error:", error);
 

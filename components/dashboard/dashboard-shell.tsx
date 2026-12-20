@@ -60,6 +60,11 @@ export default function DashboardShell() {
   const [uploadError, setUploadError] = useState("");
   const [isUploading, setIsUploading] = useState(false);
 
+  const [uploadProgress, setUploadProgress] = useState({
+   current: 0,total: 0,successful: 0,failed: 0,});
+
+  const [uploadFailures, setUploadFailures] = useState<string[]>([]);
+  const [showUploadSummary, setShowUploadSummary] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch the user's saved wardrobe from the database.
@@ -100,63 +105,93 @@ export default function DashboardShell() {
   }, []);
 
   // Upload images to Cloudinary and save their details in Neon.
-  async function addFiles(files: FileList | File[]) {
-    setUploadError("");
+  
+async function addFiles(files: FileList | File[]) {
+  setUploadError("");
+  setUploadFailures([]);
+  setShowUploadSummary(false);
 
-    const selectedFiles = Array.from(files);
+  const selectedFiles = Array.from(files);
 
-    const imageFiles = selectedFiles.filter((file) =>
-      ["image/jpeg", "image/png", "image/webp"].includes(file.type)
+  if (selectedFiles.length === 0) return;
+
+  // Validate files individually so one invalid image
+  // does not prevent the remaining images from uploading.
+  const validFiles: File[] = [];
+  const initialFailures: string[] = [];
+
+  for (const file of selectedFiles) {
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+    ) {
+      initialFailures.push(`${file.name} — unsupported file type`);
+      continue;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      initialFailures.push(`${file.name} — larger than 10 MB`);
+      continue;
+    }
+
+    validFiles.push(file);
+  }
+
+  if (items.length + validFiles.length > 30) {
+    setUploadError(
+      `You can add ${Math.max(0, 30 - items.length)} more images. Your demo wardrobe is limited to 30 pieces.`
     );
+    return;
+  }
 
-    if (imageFiles.length === 0) {
-      setUploadError("Please select JPG, PNG or WEBP images.");
-      return;
-    }
+  if (validFiles.length === 0) {
+    setUploadFailures(initialFailures);
+    setUploadProgress({
+      current: 0,
+      total: selectedFiles.length,
+      successful: 0,
+      failed: initialFailures.length,
+    });
+    setShowUploadSummary(true);
+    return;
+  }
 
-    const oversizedFiles = imageFiles.filter(
-      (file) => file.size > 10 * 1024 * 1024
-    );
+  setIsUploading(true);
 
-    if (oversizedFiles.length > 0) {
-      setUploadError("Each image must be smaller than 10 MB.");
-      return;
-    }
+  let successful = 0;
+  const failures = [...initialFailures];
 
-    if (items.length + imageFiles.length > 30) {
-      setUploadError(
-        "Your demo wardrobe can hold up to 30 images."
-      );
-      return;
-    }
+  setUploadProgress({
+    current: 0,
+    total: selectedFiles.length,
+    successful: 0,
+    failed: failures.length,
+  });
 
-    setIsUploading(true);
+  try {
+    // Process images sequentially to avoid overwhelming Gemini
+    // with too many simultaneous requests.
+    for (let index = 0; index < validFiles.length; index++) {
+      const file = validFiles[index];
 
-    try {
-      for (const file of imageFiles) {
-        // Step 1: Request a signed upload signature from our server.
+      try {
+        // Step 1: Request a signed upload signature.
         const signatureResponse = await fetch(
           "/api/wardrobe/upload-signature",
           { method: "POST" }
         );
 
         if (!signatureResponse.ok) {
-          throw new Error(
-            "Could not prepare image upload."
-          );
+          throw new Error("Could not prepare image upload.");
         }
 
         const signature = await signatureResponse.json();
 
-        // Step 2: Upload the actual image directly to Cloudinary.
+        // Step 2: Upload the image directly to Cloudinary.
         const formData = new FormData();
 
         formData.append("file", file);
         formData.append("api_key", signature.apiKey);
-        formData.append(
-          "timestamp",
-          String(signature.timestamp)
-        );
+        formData.append("timestamp", String(signature.timestamp));
         formData.append("folder", signature.folder);
         formData.append("signature", signature.signature);
 
@@ -174,52 +209,84 @@ export default function DashboardShell() {
 
         const uploadedImage = await cloudinaryResponse.json();
 
-        // Step 3: Save the uploaded image details in our database.
-
+        // Step 3: Let Gemini analyse the image and save it to Neon.
         const saveResponse = await fetch("/api/wardrobe", {
-        method: "POST",
-        headers: {
-         "Content-Type": "application/json",
-         },
-         body: JSON.stringify({
-         imageUrl: uploadedImage.secure_url,
-         cloudinaryPublicId: uploadedImage.public_id,
-         }),
-         });
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            imageUrl: uploadedImage.secure_url,
+            cloudinaryPublicId: uploadedImage.public_id,
+          }),
+        });
 
-         const savedData = await saveResponse.json();
+        const savedData = await saveResponse.json();
 
-         if (!saveResponse.ok) {
-         throw new Error(
-          savedData.error || "Could not save wardrobe item."
-         );
+        console.log("Wardrobe API response:", savedData);
+
+        if (!saveResponse.ok) {
+        throw new Error(
+        savedData.error || "Could not save wardrobe item."
+        );
         }
 
-         const savedItem = savedData.item;
+        if (!savedData.item) {
+        throw new Error(
+        "The server response did not contain a saved wardrobe item. Check the console."
+       );
+      }
 
-         setItems((current) => [
+        const savedItem = savedData.item;
+
+        // Step 4: Add the successfully saved item to the UI.
+        setItems((current) => [
           {
-           id: savedItem.id,
-           name: savedItem.name,
-           category:
-            categoryFromDb[savedItem.category] ?? savedItem.category,
-           image: savedItem.imageUrl,
+            id: savedItem.id,
+            name: savedItem.name,
+            category:
+              categoryFromDb[savedItem.category] ?? savedItem.category,
+            image: savedItem.imageUrl,
           },
-           ...current,
-          ]);
-    }
-    } catch (error) {
-      console.error("Wardrobe upload error:", error);
+          ...current,
+        ]);
 
-      setUploadError(
-        error instanceof Error
-          ? error.message
-          : "Something went wrong while uploading."
-      );
-    } finally {
-      setIsUploading(false);
+        successful++;
+      } catch (error) {
+        console.error(`Upload failed for ${file.name}:`, error);
+
+        failures.push(
+          `${file.name} — ${
+            error instanceof Error
+              ? error.message
+              : "Something went wrong."
+          }`
+        );
+      }
+
+      // Update progress after every processed image.
+      setUploadProgress({
+        current: initialFailures.length + index + 1,
+        total: selectedFiles.length,
+        successful,
+        failed: failures.length,
+      });
     }
+  } finally {
+    setUploadFailures(failures);
+
+    setUploadProgress({
+      current: selectedFiles.length,
+      total: selectedFiles.length,
+      successful,
+      failed: failures.length,
+    });
+
+    setIsUploading(false);
+    setShowUploadSummary(true);
   }
+}
+
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
