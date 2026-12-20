@@ -52,6 +52,38 @@ export default function LookbookPage() {
     fetchLookbook();
   }, []);
 
+
+async function deleteOutfit(id: string) {
+  const confirmed = window.confirm(
+    "Are you sure you want to remove this outfit from your lookbook?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    const response = await fetch(`/api/outfits/${id}`, {
+      method: "DELETE",
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Couldn't delete outfit.");
+    }
+
+    setOutfits((previous) =>
+      previous.filter((outfit) => outfit.id !== id)
+    );
+  } catch (error) {
+    alert(
+      error instanceof Error
+        ? error.message
+        : "Something went wrong."
+    );
+  }
+}
+
+
   return (
     <main className="min-h-screen bg-[#FAF9F6] px-6 py-10 text-[#493C38] md:px-12">
       <div className="mx-auto max-w-7xl">
@@ -65,7 +97,7 @@ export default function LookbookPage() {
           </h1>
 
           <p className="mt-4 text-sm text-[#958477]">
-            Every outfit you've loved, saved in one place.
+            Every outfit you have loved, saved in one place.
           </p>
         </div>
 
@@ -85,7 +117,7 @@ export default function LookbookPage() {
 
             <p className="mt-3 max-w-sm text-sm leading-7 text-[#958477]">
               Generate an outfit with your AI stylist and save the
-              combinations you love. They'll appear here.
+              combinations you love. They will appear here.
             </p>
           </div>
         ) : (
@@ -113,6 +145,17 @@ export default function LookbookPage() {
                 </div>
 
                 <div className="p-5">
+
+                  <div className="mb-3 flex justify-end">
+  <button
+    onClick={() => deleteOutfit(outfit.id)}
+    className="flex items-center gap-2 text-xs text-[#958477] transition hover:text-red-600"
+    aria-label={`Delete ${outfit.name}`}
+  >
+    <Trash2 size={15} />
+    Remove
+  </button>
+</div>
                   <p className="text-xs uppercase tracking-[0.2em] text-[#958477]">
                     {outfit.occasion} · {outfit.vibe}
                   </p>
