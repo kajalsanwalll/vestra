@@ -175,47 +175,39 @@ export default function DashboardShell() {
         const uploadedImage = await cloudinaryResponse.json();
 
         // Step 3: Save the uploaded image details in our database.
-        const category = categoryToDb[activeCategory] ?? "TOPS";
-
-        const name = file.name
-          .replace(/\.[^/.]+$/, "")
-          .replace(/[-_]/g, " ");
 
         const saveResponse = await fetch("/api/wardrobe", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            name,
-            category,
-            imageUrl: uploadedImage.secure_url,
-            cloudinaryPublicId: uploadedImage.public_id,
-          }),
-        });
+        method: "POST",
+        headers: {
+         "Content-Type": "application/json",
+         },
+         body: JSON.stringify({
+         imageUrl: uploadedImage.secure_url,
+         cloudinaryPublicId: uploadedImage.public_id,
+         }),
+         });
 
-        if (!saveResponse.ok) {
-          throw new Error(
-            "Image uploaded, but saving its details failed."
-          );
+         const savedData = await saveResponse.json();
+
+         if (!saveResponse.ok) {
+         throw new Error(
+          savedData.error || "Could not save wardrobe item."
+         );
         }
 
-        const savedData = await saveResponse.json();
-        const savedItem = savedData.item;
+         const savedItem = savedData.item;
 
-        // Step 4: Update the UI with the saved database record.
-        setItems((current) => [
+         setItems((current) => [
           {
-            id: savedItem.id,
-            name: savedItem.name,
-            category:
-              categoryFromDb[savedItem.category] ??
-              savedItem.category,
-            image: savedItem.imageUrl,
+           id: savedItem.id,
+           name: savedItem.name,
+           category:
+            categoryFromDb[savedItem.category] ?? savedItem.category,
+           image: savedItem.imageUrl,
           },
-          ...current,
-        ]);
-      }
+           ...current,
+          ]);
+    }
     } catch (error) {
       console.error("Wardrobe upload error:", error);
 
