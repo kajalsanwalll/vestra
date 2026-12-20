@@ -33,6 +33,7 @@ model User {
   imageUrl  String?
 
   wardrobeItems WardrobeItem[]
+  outfits Outfit[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -63,8 +64,41 @@ model WardrobeItem {
 
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
+  
+  outfitItems OutfitItem[]
 
   @@index([userId])
   @@index([userId, category])
   @@index([userId, createdAt])
+}
+
+model Outfit {
+  id          String       @id @default(cuid())
+  userId      String
+  name        String
+  occasion    String
+  vibe        String
+  explanation String?
+
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items OutfitItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([userId, createdAt])
+}
+
+model OutfitItem {
+  id             String      @id @default(cuid())
+  outfitId       String
+  wardrobeItemId String
+  slot           String
+
+  outfit       Outfit       @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  wardrobeItem WardrobeItem @relation(fields: [wardrobeItemId], references: [id], onDelete: Cascade)
+
+  @@unique([outfitId, wardrobeItemId])
+  @@index([wardrobeItemId])
 }
