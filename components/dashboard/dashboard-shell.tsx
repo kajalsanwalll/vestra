@@ -389,7 +389,7 @@ async function addFiles(files: FileList | File[]) {
         <nav className="space-y-1">
           {navigation.map((item, index) => {
             const Icon = item.icon;
-            const active = index === 0;
+            const active = index === 1;
 
             return (
               <Link
@@ -498,7 +498,7 @@ async function addFiles(files: FileList | File[]) {
               </p>
 
               <p className="mt-1 text-xs text-[#82766D]">
-                Dashboard / {activeCategory}
+                My wardrobe / {activeCategory}
               </p>
             </div>
           </div>
