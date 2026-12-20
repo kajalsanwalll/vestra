@@ -263,20 +263,33 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("Create wardrobe item error:", error);
+  console.error("Create wardrobe item error:", error);
 
-    // Clean up the Cloudinary image if analysis or saving failed.
-    if (uploadedPublicId) {
-      try {
-        await cloudinary.uploader.destroy(uploadedPublicId);
-      } catch (cleanupError) {
-        console.error("Cloudinary cleanup error:", cleanupError);
-      }
+  if (uploadedPublicId) {
+    try {
+      await cloudinary.uploader.destroy(uploadedPublicId);
+    } catch (cleanupError) {
+      console.error("Cloudinary cleanup error:", cleanupError);
     }
+  }
 
+  if (
+    error &&
+    typeof error === "object" &&
+    "code" in error &&
+    error.code === "insufficient_quota"
+  ) {
     return NextResponse.json(
-      { error: "Could not analyze and save this wardrobe item." },
-      { status: 500 }
+      {
+        error: "VESTRA AI is temporarily unavailable. Please check API billing."
+      },
+      { status: 503 }
     );
+  }
+
+  return NextResponse.json(
+    { error: "Could not analyze and save this wardrobe item." },
+    { status: 500 }
+  );
   }
 }
