@@ -1,0 +1,281 @@
+
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import {
+  Sparkles,
+  Shirt,
+  BriefcaseBusiness,
+  Heart,
+  Plane,
+  Coffee,
+  PartyPopper,
+  Loader2,
+} from "lucide-react";
+
+const occasions = [
+  { name: "Everyday", icon: Coffee },
+  { name: "College", icon: Shirt },
+  { name: "Work", icon: BriefcaseBusiness },
+  { name: "Date Night", icon: Heart },
+  { name: "Party", icon: PartyPopper },
+  { name: "Travel", icon: Plane },
+];
+
+const vibes = [
+  "Minimal",
+  "Casual",
+  "Chic",
+  "Elegant",
+  "Streetwear",
+  "Old Money",
+  "Smart Casual",
+  "Bohemian",
+];
+
+type OutfitItem = {
+  id: string;
+  name: string;
+  category: string;
+  imageUrl: string;
+};
+
+type Outfit = {
+  name: string;
+  type: string;
+  explanation: string;
+  items: OutfitItem[];
+};
+
+export default function StylistPage() {
+  const [occasion, setOccasion] = useState("Everyday");
+  const [vibe, setVibe] = useState("Minimal");
+  const [outfit, setOutfit] = useState<Outfit | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [previousOutfits, setPreviousOutfits] = useState<string[][]>([]);
+
+  async function generateOutfit() {
+    setLoading(true);
+    setError("");
+    setOutfit(null);
+
+    try {
+      const response = await fetch("/api/stylist/generate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+         occasion,
+          vibe,
+         excludeIds: previousOutfits.flat(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Something went wrong.");
+      }
+
+      setOutfit(data.outfit);
+
+      setPreviousOutfits((previous) => [
+      ...previous,
+      data.outfit.items.map((item: OutfitItem) => item.id),
+      ]);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Couldn't generate your outfit."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FAF9F6] px-6 py-10 text-[#493C38] md:px-12">
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-12">
+          <p className="mb-3 text-xs font-medium uppercase tracking-[0.3em] text-[#958477]">
+            Your personal AI stylist
+          </p>
+
+          <h1 className="font-serif text-4xl md:text-5xl">
+            What are we wearing?
+          </h1>
+
+          <p className="mt-4 max-w-xl text-sm leading-7 text-[#958477]">
+            Tell us where you&apos;re headed and the mood you&apos;re going for.
+            We&apos;ll put together something beautiful using pieces you already own.
+          </p>
+        </div>
+
+        <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr]">
+          {/* Preferences */}
+          <div className="space-y-10">
+            <section>
+              <h2 className="mb-5 font-serif text-2xl">
+                The occasion
+              </h2>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {occasions.map(({ name, icon: Icon }) => (
+                  <button
+                    key={name}
+                    onClick={() => setOccasion(name)}
+                    className={`flex flex-col items-start gap-4 rounded-xl border p-4 text-left transition ${
+                      occasion === name
+                        ? "border-[#493C38] bg-[#493C38] text-white"
+                        : "border-[#E8E1DA] bg-white hover:border-[#958477]"
+                    }`}
+                  >
+                    <Icon size={19} />
+                    <span className="text-sm">{name}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section>
+              <h2 className="mb-5 font-serif text-2xl">
+                The aesthetic
+              </h2>
+
+              <div className="flex flex-wrap gap-3">
+                {vibes.map((option) => (
+                  <button
+                    key={option}
+                    onClick={() => setVibe(option)}
+                    className={`rounded-full border px-5 py-2.5 text-sm transition ${
+                      vibe === option
+                        ? "border-[#493C38] bg-[#493C38] text-white"
+                        : "border-[#E8E1DA] bg-white hover:border-[#958477]"
+                    }`}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <button
+              onClick={generateOutfit}
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#493C38] px-6 py-4 text-sm tracking-wide text-white transition hover:bg-[#66544C] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" />
+                  Styling your outfit...
+                </>
+              ) : (
+                <>
+                  <Sparkles size={18} />
+                  Generate my outfit
+                </>
+              )}
+            </button>
+
+            {error && (
+              <p className="text-sm text-red-600">{error}</p>
+            )}
+          </div>
+
+          {/* Outfit result */}
+          <div className="min-h-[480px] rounded-2xl border border-[#E8E1DA] bg-white p-6 md:p-8">
+            {!outfit && !loading && (
+              <div className="flex h-full min-h-[420px] flex-col items-center justify-center text-center">
+                <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-[#F4F0EB]">
+                  <Sparkles size={26} className="text-[#958477]" />
+                </div>
+
+                <h2 className="font-serif text-2xl">
+                  Your next look awaits
+                </h2>
+
+                <p className="mt-3 max-w-xs text-sm leading-6 text-[#958477]">
+                  Choose your occasion and aesthetic.
+                  Your personal stylist will take it from there.
+                </p>
+              </div>
+            )}
+
+            {loading && (
+              <div className="flex min-h-[420px] flex-col items-center justify-center text-center">
+                <Sparkles
+                  size={30}
+                  className="mb-5 animate-pulse text-[#958477]"
+                />
+                <h2 className="font-serif text-2xl">
+                  Curating your look...
+                </h2>
+                <p className="mt-3 text-sm text-[#958477]">
+                  Finding the perfect pieces in your wardrobe.
+                </p>
+              </div>
+            )}
+
+            {outfit && (
+              <div>
+                <p className="text-xs uppercase tracking-[0.25em] text-[#958477]">
+                  Your curated look
+                </p>
+
+                <h2 className="mt-3 font-serif text-3xl">
+                  {outfit.name}
+                </h2>
+
+                <div className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-3">
+                  {outfit.items.map((item) => (
+                    <div key={item.id}>
+                      <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-[#F4F0EB]">
+                        <Image
+                          src={item.imageUrl}
+                          alt={item.name}
+                          fill
+                          unoptimized
+                          className="object-cover"
+                        />
+                      </div>
+
+                      <p className="mt-2 text-sm font-medium">
+                        {item.name}
+                      </p>
+
+                      <p className="mt-1 text-xs text-[#958477]">
+                        {item.category.replace("_", " ")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-8 border-t border-[#E8E1DA] pt-6">
+                  <h3 className="font-serif text-xl">
+                    The stylist&apos;s note
+                  </h3>
+                  <p className="mt-3 text-sm leading-7 text-[#958477]">
+                    {outfit.explanation}
+                  </p>
+                </div>
+
+                <button
+                  onClick={generateOutfit}
+                  disabled={loading}
+                  className="mt-7 flex items-center gap-2 text-sm font-medium text-[#493C38] hover:text-[#958477] disabled:opacity-50"
+                >
+                  <Sparkles size={16} />
+                  Try another combination
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
