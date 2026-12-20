@@ -1,0 +1,70 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WardrobeCategory {
+  TOPS
+  BOTTOMS
+  DRESSES
+  OUTERWEAR
+  SHOES
+  BAGS
+  ACCESSORIES
+}
+
+enum WardrobeItemStatus {
+  AVAILABLE
+  IN_LAUNDRY
+  ARCHIVED
+}
+
+model User {
+  id        String         @id @default(cuid())
+  clerkId   String         @unique
+  email     String?        @unique
+  firstName String?
+  lastName  String?
+  imageUrl  String?
+
+  wardrobeItems WardrobeItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model WardrobeItem {
+  id                String              @id @default(cuid())
+  userId            String
+  name              String
+  category          WardrobeCategory
+
+  imageUrl          String
+  cloudinaryPublicId String?
+
+  color             String?
+  secondaryColors   String[]            @default([])
+  pattern           String?
+  material          String?
+  brand             String?
+
+  seasons           String[]            @default([])
+  occasions         String[]            @default([])
+
+  status            WardrobeItemStatus  @default(AVAILABLE)
+  notes             String?
+
+  user              User                @relation( fields: [userId],references: [id],onDelete: Cascade)
+
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([userId])
+  @@index([userId, category])
+  @@index([userId, createdAt])
+}
