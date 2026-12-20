@@ -1,37 +1,9 @@
-
 "use client";
+
 import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
-import {
-  LayoutDashboard,
-  Shirt,
-  Sparkles,
-  BookHeart,
-  Palette,
-  Settings,
-  Search,
-  Bell,
-  Plus,
-  Upload,
-  Menu,
-  X,
-  ChevronRight,
-  ArrowUpRight,
-  Trash2,
-  ImagePlus,
-  Layers3,
-  Footprints,
-  ShoppingBag,
-  ShirtIcon,
-  Heart,
-  FolderHeart,
-} from "lucide-react";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type DragEvent,
-} from "react";
+import { LayoutDashboard,Shirt, Sparkles, BookHeart, Palette, Settings, Search, Bell, Plus, Upload, Menu, X, ArrowUpRight, Trash2, ImagePlus, Layers3,Footprints, ShoppingBag,ShirtIcon, Heart, FolderHeart,} from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent,} from "react";
 
 const categories = [
   { name: "All pieces", icon: Layers3 },
@@ -59,6 +31,26 @@ type WardrobeItem = {
   image: string;
 };
 
+const categoryToDb: Record<string, string> = {
+  Tops: "TOPS",
+  Bottoms: "BOTTOMS",
+  Dresses: "DRESSES",
+  Outerwear: "OUTERWEAR",
+  Shoes: "SHOES",
+  Bags: "BAGS",
+  Accessories: "ACCESSORIES",
+};
+
+const categoryFromDb: Record<string, string> = {
+  TOPS: "Tops",
+  BOTTOMS: "Bottoms",
+  DRESSES: "Dresses",
+  OUTERWEAR: "Outerwear",
+  SHOES: "Shoes",
+  BAGS: "Bags",
+  ACCESSORIES: "Accessories",
+};
+
 export default function DashboardShell() {
   const [activeCategory, setActiveCategory] = useState("All pieces");
   const [items, setItems] = useState<WardrobeItem[]>([]);
@@ -66,74 +58,220 @@ export default function DashboardShell() {
   const [isDragging, setIsDragging] = useState(false);
   const [search, setSearch] = useState("");
   const [uploadError, setUploadError] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const objectUrls = useRef<string[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Fetch the user's saved wardrobe from the database.
   useEffect(() => {
-    return () => {
-      objectUrls.current.forEach((url) => URL.revokeObjectURL(url));
-    };
+    async function loadWardrobe() {
+      try {
+        const response = await fetch("/api/wardrobe");
+
+        if (!response.ok) {
+          throw new Error("Could not load wardrobe.");
+        }
+
+        const data = await response.json();
+
+        setItems(
+          data.items.map(
+            (item: {
+              id: string;
+              name: string;
+              category: string;
+              imageUrl: string;
+            }) => ({
+              id: item.id,
+              name: item.name,
+              category:
+                categoryFromDb[item.category] ?? item.category,
+              image: item.imageUrl,
+            })
+          )
+        );
+      } catch (error) {
+        console.error("Load wardrobe error:", error);
+        setUploadError("Could not load your saved wardrobe.");
+      }
+    }
+
+    loadWardrobe();
   }, []);
 
-  function addFiles(files: FileList | File[]) {
+  // Upload images to Cloudinary and save their details in Neon.
+  async function addFiles(files: FileList | File[]) {
     setUploadError("");
 
-    const imageFiles = Array.from(files).filter((file) =>
-      file.type.startsWith("image/")
+    const selectedFiles = Array.from(files);
+
+    const imageFiles = selectedFiles.filter((file) =>
+      ["image/jpeg", "image/png", "image/webp"].includes(file.type)
     );
 
     if (imageFiles.length === 0) {
-      setUploadError("Please select image files to upload.");
+      setUploadError("Please select JPG, PNG or WEBP images.");
       return;
     }
 
-    const remainingSlots = Math.max(0, 30 - items.length);
-    const acceptedFiles = imageFiles.slice(0, remainingSlots);
+    const oversizedFiles = imageFiles.filter(
+      (file) => file.size > 10 * 1024 * 1024
+    );
 
-    if (acceptedFiles.length === 0) {
-      setUploadError("Your demo wardrobe can hold up to 30 images.");
+    if (oversizedFiles.length > 0) {
+      setUploadError("Each image must be smaller than 10 MB.");
       return;
     }
 
-    const newItems = acceptedFiles.map((file) => {
-      const image = URL.createObjectURL(file);
-      objectUrls.current.push(image);
+    if (items.length + imageFiles.length > 30) {
+      setUploadError(
+        "Your demo wardrobe can hold up to 30 images."
+      );
+      return;
+    }
 
-      return {
-        id: crypto.randomUUID(),
-        name: file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "),
-        category:
-          activeCategory === "All pieces" ? "Tops" : activeCategory,
-        image,
-      };
-    });
+    setIsUploading(true);
 
-    setItems((current) => [...newItems, ...current]);
+    try {
+      for (const file of imageFiles) {
+        // Step 1: Request a signed upload signature from our server.
+        const signatureResponse = await fetch(
+          "/api/wardrobe/upload-signature",
+          { method: "POST" }
+        );
+
+        if (!signatureResponse.ok) {
+          throw new Error(
+            "Could not prepare image upload."
+          );
+        }
+
+        const signature = await signatureResponse.json();
+
+        // Step 2: Upload the actual image directly to Cloudinary.
+        const formData = new FormData();
+
+        formData.append("file", file);
+        formData.append("api_key", signature.apiKey);
+        formData.append(
+          "timestamp",
+          String(signature.timestamp)
+        );
+        formData.append("folder", signature.folder);
+        formData.append("signature", signature.signature);
+
+        const cloudinaryResponse = await fetch(
+          `https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`,
+          {
+            method: "POST",
+            body: formData,
+          }
+        );
+
+        if (!cloudinaryResponse.ok) {
+          throw new Error("Cloudinary image upload failed.");
+        }
+
+        const uploadedImage = await cloudinaryResponse.json();
+
+        // Step 3: Save the uploaded image details in our database.
+        const category = categoryToDb[activeCategory] ?? "TOPS";
+
+        const name = file.name
+          .replace(/\.[^/.]+$/, "")
+          .replace(/[-_]/g, " ");
+
+        const saveResponse = await fetch("/api/wardrobe", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name,
+            category,
+            imageUrl: uploadedImage.secure_url,
+            cloudinaryPublicId: uploadedImage.public_id,
+          }),
+        });
+
+        if (!saveResponse.ok) {
+          throw new Error(
+            "Image uploaded, but saving its details failed."
+          );
+        }
+
+        const savedData = await saveResponse.json();
+        const savedItem = savedData.item;
+
+        // Step 4: Update the UI with the saved database record.
+        setItems((current) => [
+          {
+            id: savedItem.id,
+            name: savedItem.name,
+            category:
+              categoryFromDb[savedItem.category] ??
+              savedItem.category,
+            image: savedItem.imageUrl,
+          },
+          ...current,
+        ]);
+      }
+    } catch (error) {
+      console.error("Wardrobe upload error:", error);
+
+      setUploadError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while uploading."
+      );
+    } finally {
+      setIsUploading(false);
+    }
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setIsDragging(false);
-    addFiles(event.dataTransfer.files);
+
+    if (!isUploading) {
+      addFiles(event.dataTransfer.files);
+    }
   }
 
-  function removeItem(id: string) {
-    setItems((current) => {
-      const item = current.find((entry) => entry.id === id);
-      if (item) {
-        URL.revokeObjectURL(item.image);
-        objectUrls.current = objectUrls.current.filter(
-          (url) => url !== item.image
+  // Delete the image from Cloudinary and its record from Neon.
+  async function removeItem(id: string) {
+    setUploadError("");
+
+    try {
+      const response = await fetch(`/api/wardrobe/${id}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          "Could not delete this wardrobe item."
         );
       }
-      return current.filter((entry) => entry.id !== id);
-    });
+
+      setItems((current) =>
+        current.filter((item) => item.id !== id)
+      );
+    } catch (error) {
+      console.error("Delete wardrobe item error:", error);
+
+      setUploadError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while deleting."
+      );
+    }
   }
 
   const filteredItems = items.filter((item) => {
     const matchesCategory =
       activeCategory === "All pieces" ||
       item.category === activeCategory;
+
     const matchesSearch = item.name
       .toLowerCase()
       .includes(search.toLowerCase());
@@ -144,7 +282,8 @@ export default function DashboardShell() {
   const categoryCount = (category: string) =>
     category === "All pieces"
       ? items.length
-      : items.filter((item) => item.category === category).length;
+      : items.filter((item) => item.category === category)
+          .length;
 
   return (
     <div className="min-h-screen bg-[#F8F6F1] text-[#382C27]">
@@ -170,6 +309,7 @@ export default function DashboardShell() {
           >
             VESTRA
           </Link>
+
           <button
             onClick={() => setSidebarOpen(false)}
             aria-label="Close sidebar"
@@ -204,7 +344,9 @@ export default function DashboardShell() {
                 }`}
               >
                 <Icon size={17} strokeWidth={1.5} />
+
                 {item.label}
+
                 {active && (
                   <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#907968]" />
                 )}
@@ -217,6 +359,7 @@ export default function DashboardShell() {
           <p className="text-[9px] uppercase tracking-[0.22em] text-[#A3978D]">
             Categories
           </p>
+
           <span className="text-[10px] text-[#A3978D]">
             {items.length}
           </span>
@@ -241,7 +384,9 @@ export default function DashboardShell() {
                 }`}
               >
                 <Icon size={16} strokeWidth={1.4} />
+
                 <span className="flex-1">{category.name}</span>
+
                 <span className="text-[10px] text-[#A3978D]">
                   {categoryCount(category.name)}
                 </span>
@@ -263,8 +408,10 @@ export default function DashboardShell() {
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E7DFD5] font-[family-name:var(--font-cormorant)] text-lg">
               V
             </div>
+
             <div>
               <p className="text-xs font-medium">Your profile</p>
+
               <p className="mt-1 text-[10px] text-[#A3978D]">
                 Personal wardrobe
               </p>
@@ -285,10 +432,12 @@ export default function DashboardShell() {
             >
               <Menu size={21} />
             </button>
+
             <div>
               <p className="text-[9px] uppercase tracking-[0.24em] text-[#A3978D]">
                 Your space
               </p>
+
               <p className="mt-1 text-xs text-[#82766D]">
                 Dashboard / {activeCategory}
               </p>
@@ -302,11 +451,15 @@ export default function DashboardShell() {
             >
               <Bell size={18} strokeWidth={1.5} />
             </button>
+
             <div className="hidden h-7 w-px bg-[#382C27]/10 sm:block" />
+
             <div className="flex items-center gap-3">
-  <UserButton />
-  <span className="hidden text-xs sm:block">My account</span>
-</div>
+              <UserButton />
+              <span className="hidden text-xs sm:block">
+                My account
+              </span>
+            </div>
           </div>
         </header>
 
@@ -317,21 +470,27 @@ export default function DashboardShell() {
               <p className="text-[10px] uppercase tracking-[0.3em] text-[#907968]">
                 A little inspiration for today
               </p>
+
               <h1 className="mt-3 font-[family-name:var(--font-cormorant)] text-5xl leading-tight sm:text-6xl">
-                Your wardrobe, <span className="italic text-[#907968]">your world.</span>
+                Your wardrobe,{" "}
+                <span className="italic text-[#907968]">
+                  your world.
+                </span>
               </h1>
+
               <p className="mt-3 max-w-lg text-xs leading-6 text-[#82766D]">
-                Everything you own, endless ways to wear it. Start building
-                your personal style universe.
+                Everything you own, endless ways to wear it. Start
+                building your personal style universe.
               </p>
             </div>
 
             <button
+              disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="flex w-fit items-center gap-3 bg-[#382C27] px-5 py-3.5 text-[10px] uppercase tracking-[0.17em] text-[#F8F6F1] transition hover:bg-[#907968]"
+              className="flex w-fit items-center gap-3 bg-[#382C27] px-5 py-3.5 text-[10px] uppercase tracking-[0.17em] text-[#F8F6F1] transition hover:bg-[#907968] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus size={15} />
-              Add to wardrobe
+              {isUploading ? "Uploading..." : "Add to wardrobe"}
             </button>
           </section>
 
@@ -341,9 +500,11 @@ export default function DashboardShell() {
               <p className="text-[9px] uppercase tracking-[0.2em] text-[#82766D]">
                 Total wardrobe pieces
               </p>
+
               <p className="mt-5 font-[family-name:var(--font-cormorant)] text-5xl">
                 {items.length.toString().padStart(2, "0")}
               </p>
+
               <p className="mt-2 text-[10px] text-[#A3978D]">
                 Pieces in your collection
               </p>
@@ -353,9 +514,18 @@ export default function DashboardShell() {
               <p className="text-[9px] uppercase tracking-[0.2em] text-[#82766D]">
                 Categories explored
               </p>
+
               <p className="mt-5 font-[family-name:var(--font-cormorant)] text-5xl">
-                {categories.filter((c) => c.name !== "All pieces" && categoryCount(c.name) > 0).length.toString().padStart(2, "0")}
+                {categories
+                  .filter(
+                    (c) =>
+                      c.name !== "All pieces" &&
+                      categoryCount(c.name) > 0
+                  )
+                  .length.toString()
+                  .padStart(2, "0")}
               </p>
+
               <p className="mt-2 text-[10px] text-[#A3978D]">
                 Categories with items
               </p>
@@ -365,9 +535,11 @@ export default function DashboardShell() {
               <p className="text-[9px] uppercase tracking-[0.2em] text-[#82766D]">
                 Your style journey
               </p>
+
               <p className="mt-5 font-[family-name:var(--font-cormorant)] text-3xl italic">
                 Just beginning.
               </p>
+
               <p className="mt-2 text-[10px] text-[#A3978D]">
                 Every great look starts somewhere
               </p>
@@ -381,10 +553,12 @@ export default function DashboardShell() {
                 <p className="text-[9px] uppercase tracking-[0.25em] text-[#907968]">
                   Build your collection
                 </p>
+
                 <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-3xl">
                   Bring your wardrobe in.
                 </h2>
               </div>
+
               <span className="hidden text-[10px] text-[#A3978D] sm:block">
                 JPG, PNG, WEBP
               </span>
@@ -396,7 +570,11 @@ export default function DashboardShell() {
                 setIsDragging(true);
               }}
               onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+                if (
+                  !event.currentTarget.contains(
+                    event.relatedTarget as Node
+                  )
+                ) {
                   setIsDragging(false);
                 }
               }}
@@ -410,27 +588,35 @@ export default function DashboardShell() {
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E7DFD5] text-[#907968]">
                 <ImagePlus size={22} strokeWidth={1.4} />
               </div>
+
               <p className="mt-4 text-xs font-medium">
                 Drop your clothing photos here
               </p>
+
               <p className="mt-2 text-[10px] text-[#A3978D]">
                 or choose images from your device
               </p>
+
               <button
+                disabled={isUploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-5 flex items-center gap-2 border border-[#382C27]/20 px-5 py-2.5 text-[9px] uppercase tracking-[0.18em] transition hover:border-[#382C27] hover:bg-[#382C27] hover:text-[#F8F6F1]"
+                className="mt-5 flex items-center gap-2 border border-[#382C27]/20 px-5 py-2.5 text-[9px] uppercase tracking-[0.18em] transition hover:border-[#382C27] hover:bg-[#382C27] hover:text-[#F8F6F1] disabled:opacity-50"
               >
                 <Upload size={13} />
-                Choose photos
+                {isUploading ? "Uploading..." : "Choose photos"}
               </button>
+
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 multiple
                 className="hidden"
                 onChange={(event) => {
-                  if (event.target.files) addFiles(event.target.files);
+                  if (event.target.files) {
+                    addFiles(event.target.files);
+                  }
+
                   event.target.value = "";
                 }}
               />
@@ -443,7 +629,8 @@ export default function DashboardShell() {
             )}
 
             <p className="mt-3 text-[10px] text-[#A3978D]">
-              Your selected images are currently stored only in this browser session.
+              Your wardrobe is securely saved to your personal
+              account.
             </p>
           </section>
 
@@ -454,6 +641,7 @@ export default function DashboardShell() {
                 <p className="text-[9px] uppercase tracking-[0.25em] text-[#907968]">
                   Curated by you
                 </p>
+
                 <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-3xl">
                   Your collection
                 </h2>
@@ -461,9 +649,12 @@ export default function DashboardShell() {
 
               <div className="flex items-center gap-2 border-b border-[#382C27]/20 pb-2">
                 <Search size={15} className="text-[#A3978D]" />
+
                 <input
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) =>
+                    setSearch(event.target.value)
+                  }
                   placeholder="Find a piece..."
                   className="w-full bg-transparent text-xs outline-none placeholder:text-[#A3978D] sm:w-40"
                 />
@@ -475,7 +666,9 @@ export default function DashboardShell() {
               {categories.map((category) => (
                 <button
                   key={category.name}
-                  onClick={() => setActiveCategory(category.name)}
+                  onClick={() =>
+                    setActiveCategory(category.name)
+                  }
                   className={`shrink-0 text-[10px] transition ${
                     activeCategory === category.name
                       ? "border-b border-[#382C27] pb-3 font-medium text-[#382C27]"
@@ -483,6 +676,7 @@ export default function DashboardShell() {
                   }`}
                 >
                   {category.name}
+
                   <span className="ml-1.5 text-[9px]">
                     {categoryCount(category.name)}
                   </span>
@@ -500,6 +694,7 @@ export default function DashboardShell() {
                         alt={item.name}
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                       />
+
                       <button
                         onClick={() => removeItem(item.id)}
                         aria-label={`Remove ${item.name}`}
@@ -508,9 +703,11 @@ export default function DashboardShell() {
                         <Trash2 size={14} />
                       </button>
                     </div>
+
                     <p className="mt-3 truncate text-xs capitalize">
                       {item.name}
                     </p>
+
                     <p className="mt-1 text-[9px] uppercase tracking-[0.16em] text-[#A3978D]">
                       {item.category}
                     </p>
@@ -522,21 +719,26 @@ export default function DashboardShell() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#E7DFD5] text-[#907968]">
                   <Shirt size={21} strokeWidth={1.3} />
                 </div>
+
                 <h3 className="mt-5 font-[family-name:var(--font-cormorant)] text-2xl">
                   {items.length === 0
                     ? "Your wardrobe starts here."
                     : "Nothing in this category yet."}
                 </h3>
+
                 <p className="mt-2 max-w-xs text-[10px] leading-5 text-[#A3978D]">
                   {items.length === 0
                     ? "Add the pieces you already own and start discovering new ways to wear them."
                     : "Try another category or add a new piece to your collection."}
                 </p>
+
                 <button
+                  disabled={isUploading}
                   onClick={() => fileInputRef.current?.click()}
-                  className="mt-5 flex items-center gap-2 text-[9px] uppercase tracking-[0.18em] text-[#907968] hover:text-[#382C27]"
+                  className="mt-5 flex items-center gap-2 text-[9px] uppercase tracking-[0.18em] text-[#907968] hover:text-[#382C27] disabled:opacity-50"
                 >
-                  Add your first piece <ArrowUpRight size={13} />
+                  Add your first piece{" "}
+                  <ArrowUpRight size={13} />
                 </button>
               </div>
             )}
@@ -549,14 +751,20 @@ export default function DashboardShell() {
                 <p className="text-[9px] uppercase tracking-[0.3em] text-[#C3B3A3]">
                   A new way to get dressed
                 </p>
+
                 <h2 className="mt-4 max-w-xl font-[family-name:var(--font-cormorant)] text-4xl leading-tight sm:text-5xl">
-                  Your clothes. Your creativity. <span className="italic text-[#C3B3A3]">A little AI magic.</span>
+                  Your clothes. Your creativity.{" "}
+                  <span className="italic text-[#C3B3A3]">
+                    A little AI magic.
+                  </span>
                 </h2>
+
                 <p className="mt-4 max-w-md text-xs leading-6 text-[#F8F6F1]/60">
-                  Your personal stylist will help you discover combinations
-                  from the clothes you already own.
+                  Your personal stylist will help you discover
+                  combinations from the clothes you already own.
                 </p>
               </div>
+
               <Link
                 href="/dashboard/stylist"
                 className="flex w-fit shrink-0 items-center gap-3 border border-[#F8F6F1]/30 px-5 py-3.5 text-[9px] uppercase tracking-[0.17em] transition hover:bg-[#F8F6F1] hover:text-[#382C27]"
