@@ -1,10 +1,7 @@
-import type { Metadata } from "next";
-import { ClerkProvider } from "@clerk/nextjs";
-import {
-  Cormorant_Garamond,
-  Geist,
-} from "next/font/google";
 
+import type { Metadata } from "next";
+import { Cormorant_Garamond, Geist } from "next/font/google";
+import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 
 const geist = Geist({
@@ -26,15 +23,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body
-        className={`${geist.variable} ${cormorant.variable} antialiased`}
-      >
-        {children}
+      <body className={`${geist.variable} ${cormorant.variable} antialiased`}>
+        <ClerkProvider>{children}</ClerkProvider>
       </body>
     </html>
   );
