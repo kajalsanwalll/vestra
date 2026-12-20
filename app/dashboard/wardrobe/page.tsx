@@ -4,5 +4,5 @@ import DashboardShell from "@/components/dashboard/dashboard-shell";
 export default async function WardrobePage() {
   await auth.protect();
 
-  return <DashboardShell />;
+  return <DashboardShell view="wardrobe" />;
 }
