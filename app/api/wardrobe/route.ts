@@ -315,7 +315,6 @@ export async function POST(request: Request) {
 
     uploadedPublicId = cloudinaryPublicId;
 
-    // Step 1: Analyze the image using OpenAI.
     const analysis = await analyzeClothing(imageUrl);
 
     if (!analysis.isClothingItem) {
@@ -331,68 +330,35 @@ export async function POST(request: Request) {
       );
     }
 
-    // Step 2: Get the authenticated database user.
-    const user = await getUser(userId);
-
-    // Step 3: Save the AI-generated attributes.
-    const item = await prisma.wardrobeItem.create({
-      data: {
-        userId: user.id,
-
-        name: analysis.name,
-        category: analysis.category,
-
-        imageUrl,
-        cloudinaryPublicId,
-
-        color: analysis.color,
-        secondaryColors: analysis.secondaryColors,
-
-        pattern: analysis.pattern,
-        material: analysis.material,
-
-        seasons: analysis.seasons,
-        occasions: analysis.occasions,
-      },
-    });
+    // Keep the Cloudinary image temporarily.
+    // The user will confirm the AI details before saving.
 
     uploadedPublicId = null;
 
     return NextResponse.json(
       {
-        item,
+        imageUrl,
+        cloudinaryPublicId,
         analysis,
       },
-      { status: 201 }
+      { status: 200 }
     );
   } catch (error) {
-  console.error("Create wardrobe item error:", error);
+    console.error("Wardrobe analysis error:", error);
 
-  if (uploadedPublicId) {
-    try {
-      await cloudinary.uploader.destroy(uploadedPublicId);
-    } catch (cleanupError) {
-      console.error("Cloudinary cleanup error:", cleanupError);
+    if (uploadedPublicId) {
+      try {
+        await cloudinary.uploader.destroy(uploadedPublicId);
+      } catch (cleanupError) {
+        console.error("Cloudinary cleanup error:", cleanupError);
+      }
     }
-  }
 
-  if (
-    error &&
-    typeof error === "object" &&
-    "code" in error &&
-    error.code === "insufficient_quota"
-  ) {
     return NextResponse.json(
       {
-        error: "VESTRA AI is temporarily unavailable. Please check API billing."
+        error: "Could not analyze this wardrobe item.",
       },
-      { status: 503 }
+      { status: 500 }
     );
-  }
-
-  return NextResponse.json(
-    { error: "Could not analyze and save this wardrobe item." },
-    { status: 500 }
-  );
   }
 }
