@@ -55,11 +55,16 @@ export default function StylistPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [previousOutfits, setPreviousOutfits] = useState<string[][]>([]);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   async function generateOutfit() {
     setLoading(true);
     setError("");
     setOutfit(null);
+    setSaved(false);
+    setSaveError("");
 
     try {
       const response = await fetch("/api/stylist/generate", {
@@ -96,6 +101,66 @@ export default function StylistPage() {
       setLoading(false);
     }
   }
+
+
+async function saveOutfit() {
+  if (!outfit || saving || saved) return;
+
+  setSaving(true);
+  setSaveError("");
+
+  try {
+    const slotMap: Record<string, string> = {
+      TOPS: "TOP",
+      BOTTOMS: "BOTTOM",
+      DRESSES: "DRESS",
+      SHOES: "SHOES",
+      OUTERWEAR: "OUTERWEAR",
+      BAGS: "BAG",
+      ACCESSORIES: "ACCESSORY",
+    };
+
+    const items = outfit.items.map((item) => ({
+      id: item.id,
+      slot: slotMap[item.category],
+    }));
+
+    if (items.some((item) => !item.slot)) {
+      throw new Error("An outfit item has an unknown category.");
+    }
+
+    const response = await fetch("/api/outfits", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: outfit.name,
+        occasion,
+        vibe,
+        explanation: outfit.explanation,
+        items,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Couldn't save your outfit.");
+    }
+
+    setSaved(true);
+  } catch (error) {
+    setSaveError(
+      error instanceof Error
+        ? error.message
+        : "Couldn't save your outfit."
+    );
+  } finally {
+    setSaving(false);
+  }
+}
+
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] px-6 py-10 text-[#493C38] md:px-12">
@@ -262,6 +327,26 @@ export default function StylistPage() {
                     {outfit.explanation}
                   </p>
                 </div>
+
+                <div className="mt-6">
+  <button
+    onClick={saveOutfit}
+    disabled={saving || saved}
+    className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#493C38] px-5 py-3 text-sm transition hover:bg-[#493C38] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+  >
+    {saving
+      ? "Saving..."
+      : saved
+        ? "Saved to My Lookbook ✓"
+        : "♡ Save to My Lookbook"}
+  </button>
+
+  {saveError && (
+    <p className="mt-3 text-center text-sm text-red-600">
+      {saveError}
+    </p>
+  )}
+</div>
 
                 <button
                   onClick={generateOutfit}
