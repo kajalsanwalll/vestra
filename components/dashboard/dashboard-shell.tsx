@@ -763,11 +763,7 @@ export default function DashboardShell({
                     {filteredItems.map((item) => (
                       <article key={item.id} className="group">
                         <div className="relative aspect-[4/5] overflow-hidden bg-[#E7DFD5]">
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                          />
+                          <img src={item.image} alt={item.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
 
                           <button
                             onClick={() => removeItem(item.id)}

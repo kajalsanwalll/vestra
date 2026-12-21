@@ -1,5 +1,6 @@
 import Navbar from "@/components/layout/navbar";
 import Footer from "@/components/layout/footer";
+import Link from "next/link";
 import Hero from "@/components/home/hero";
 import FeatureSection from "@/components/home/feature-section";
 
@@ -19,15 +20,15 @@ export default function Home() {
         </p>
 
         <h2 className="mx-auto mt-7 max-w-3xl font-[family-name:var(--font-cormorant)] text-4xl leading-tight sm:text-6xl">
-          You don't need more clothes.
+          You do not need more clothes.
           <span className="block italic text-mocha">
             You need more ways to see them.
           </span>
         </h2>
 
         <p className="mx-auto mt-7 max-w-lg text-xs leading-7 text-muted">
-          Your personal style isn't something you have to find
-          somewhere else. It's something you get to create,
+          Your personal style is not something you have to find
+          somewhere else. It is something you get to create,
           experiment with and redefine every day.
         </p>
       </section>
@@ -46,13 +47,10 @@ export default function Home() {
           Ready to meet a new version of your style?
         </h2>
 
-        <a
-          href="/sign-up"
-          className="mt-10 inline-flex items-center gap-4 bg-espresso px-8 py-4 text-[10px] uppercase tracking-[0.2em] text-ivory transition hover:bg-mocha"
-        >
+        <Link href="/sign-up" className="mt-10 inline-flex items-center gap-4 bg-espresso px-8 py-4 text-[10px] uppercase tracking-[0.2em] text-ivory transition hover:bg-mocha" >
           Begin your journey
           <ArrowUpRightFallback />
-        </a>
+        </Link>
       </section>
 
       <Footer />
