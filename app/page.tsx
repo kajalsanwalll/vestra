@@ -27,9 +27,8 @@ export default function Home() {
         </h2>
 
         <p className="mx-auto mt-7 max-w-lg text-xs leading-7 text-muted">
-          Your personal style is not something you have to find
-          somewhere else. It is something you get to create,
-          experiment with and redefine every day.
+          Create your personal style yourself, instead of finding it somewhere else!
+          Create, experiment with and redefine it every day.
         </p>
       </section>
 

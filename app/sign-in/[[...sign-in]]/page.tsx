@@ -1,18 +1,22 @@
 
+import { Suspense } from "react";
 import { SignIn } from "@clerk/nextjs";
 
 export default function SignInPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F8F6F1] px-4 py-12">
-      <div className="w-full max-w-md">
-        <p className="mb-8 text-center font-[family-name:var(--font-cormorant)] text-4xl tracking-[0.12em] text-[#382C27]">
+    <div className="min-h-screen flex items-center justify-center">
+      <div>
+        <p className="text-2xl font-bold text-center mb-6">
           VESTRA
         </p>
-        <SignIn
-          fallbackRedirectUrl="/dashboard"
-          signUpUrl="/sign-up"
-        />
+
+        <Suspense fallback={<div className="min-h-[400px]" />}>
+          <SignIn
+            fallbackRedirectUrl="/dashboard"
+            signUpUrl="/sign-up"
+          />
+        </Suspense>
       </div>
-    </main>
+    </div>
   );
 }
