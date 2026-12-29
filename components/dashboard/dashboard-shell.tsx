@@ -2,28 +2,8 @@
 
 import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
-import {
-  LayoutDashboard,
-  Shirt,
-  Sparkles,
-  BookHeart,
-  Settings,
-  Search,
-  Bell,
-  Plus,
-  Upload,
-  Menu,
-  X,
-  ArrowUpRight,
-  Trash2,
-  ImagePlus,
-  Layers3,
-  Footprints,
-  ShoppingBag,
-  ShirtIcon,
-  Heart,
-  FolderHeart,
-} from "lucide-react";
+import TryOnContent from "@/components/dashboard/try-on-content";
+import { LayoutDashboard,Shirt,Sparkles,BookHeart, Settings, Search, Bell, Plus, Upload, Menu, X, ArrowUpRight, Trash2, ImagePlus,Layers3, Footprints, ShoppingBag, ShirtIcon, Heart, FolderHeart,} from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import OverviewContent from "@/components/dashboard/overview-content";
 
@@ -65,7 +45,7 @@ const categoryFromDb: Record<string, string> = {
 export default function DashboardShell({
   view = "wardrobe",
 }: {
-  view?: "overview" | "wardrobe";
+  view?: "overview" | "wardrobe" | "try-on";
 }) {
   const [activeCategory, setActiveCategory] = useState("All pieces");
   const [items, setItems] = useState<WardrobeItem[]>([]);
@@ -358,6 +338,9 @@ export default function DashboardShell({
 
   const pageTitle =
     view === "overview" ? "Overview" : "My wardrobe";
+  if (view === "try-on") {
+   return <TryOnContent />;
+  }  
 
   return (
     <div className="min-h-screen bg-[#F8F6F1] text-[#382C27]">

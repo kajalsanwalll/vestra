@@ -4,7 +4,11 @@ import { redirect } from "next/navigation";
 import DashboardShell from "@/components/dashboard/dashboard-shell";
 import prisma from "@/lib/prisma";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tryOn?: string }>;
+}) {
   await auth.protect();
 
   const { userId } = await auth();
@@ -31,5 +35,12 @@ export default async function DashboardPage() {
     redirect("/dashboard/setup");
   }
 
-  return <DashboardShell view="overview" />;
+  const params = await searchParams;
+  const isTryOn = params.tryOn === "true";
+
+  return (
+    <DashboardShell
+      view={isTryOn ? "try-on" : "overview"}
+    />
+  );
 }
