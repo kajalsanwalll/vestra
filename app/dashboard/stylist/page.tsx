@@ -2,6 +2,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import {
   Sparkles,
@@ -53,6 +55,7 @@ export default function StylistPage() {
   const [vibe, setVibe] = useState("Minimal");
   const [outfit, setOutfit] = useState<Outfit | null>(null);
   const [loading, setLoading] = useState(false);
+  const [occasionDetails, setOccasionDetails] = useState("");
   const [error, setError] = useState("");
   const [previousOutfits, setPreviousOutfits] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -75,6 +78,7 @@ export default function StylistPage() {
         body: JSON.stringify({
          occasion,
           vibe,
+          occasionDetails: occasionDetails.trim(),
          excludeOutfits: previousOutfits,
         }),
       });
@@ -169,6 +173,13 @@ async function saveOutfit() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] px-6 py-10 text-[#493C38] md:px-12">
+      <Link
+      href="/dashboard"
+      className="mb-10 inline-flex items-center gap-2 text-sm text-[#958477] transition hover:text-[#493C38]"
+      >
+      <ArrowLeft size={16} />
+        Back to dashboard
+      </Link>
       <div className="mx-auto max-w-6xl">
         <div className="mb-12">
           <p className="mb-3 text-xs font-medium uppercase tracking-[0.3em] text-[#958477]">
@@ -210,6 +221,32 @@ async function saveOutfit() {
                 ))}
               </div>
             </section>
+
+
+<section>
+  <div className="mb-5 flex items-center justify-between">
+    <h2 className="font-serif text-2xl">
+      Tell us a little more
+    </h2>
+    <span className="text-xs text-[#958477]">
+      Optional
+    </span>
+  </div>
+
+  <textarea
+    value={occasionDetails}
+    onChange={(e) => setOccasionDetails(e.target.value)}
+    placeholder="A coffee date in the evening, a casual brunch with friends, an outdoor concert... tell us what's on your mind."
+    rows={4}
+    maxLength={500}
+    className="w-full resize-none rounded-xl border border-[#E8E1DA] bg-white p-4 text-sm leading-7 text-[#493C38] outline-none transition placeholder:text-[#B5AAA1] focus:border-[#958477]"
+  />
+
+  <p className="mt-2 text-right text-xs text-[#958477]">
+    {occasionDetails.length}/500
+  </p>
+</section>
+
 
             <section>
               <h2 className="mb-5 font-serif text-2xl">
