@@ -1,6 +1,6 @@
-
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -61,6 +61,23 @@ export default function StylistPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const router = useRouter();
+
+ function handleTryOn() {
+  if (!outfit) return;
+
+  sessionStorage.setItem(
+    "vestra-pending-try-on",
+    JSON.stringify({
+      outfit,
+      occasion,
+      vibe,
+      occasionDetails,
+    })
+  );
+
+  router.push("/dashboard?tryOn=true");
+ }
 
   async function generateOutfit() {
     setLoading(true);
@@ -371,6 +388,15 @@ async function saveOutfit() {
                 </div>
 
                 <div className="mt-6">
+
+  <button
+  onClick={handleTryOn}
+  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#493C38] px-5 py-3 text-sm text-white transition hover:bg-[#66544C]"
+  >
+  <Sparkles size={17} />
+  Try this outfit on
+  </button>
+
   <button
     onClick={saveOutfit}
     disabled={saving || saved}
