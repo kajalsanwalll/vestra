@@ -52,7 +52,7 @@ export async function POST(request: Request) {
 
     // 2. Read preferences and previous combinations
     const body = await request.json();
-    const { occasion, vibe } = body;
+    const { occasion, vibe, occasionDetails } = body;
 
     const excludeOutfits = Array.isArray(body.excludeOutfits)
       ? body.excludeOutfits.filter(
@@ -136,6 +136,11 @@ Your task is to create ONE cohesive, wearable outfit using ONLY the user's actua
 
 OCCASION: ${occasion}
 PREFERRED AESTHETIC: ${vibe}
+
+ADDITIONAL CONTEXT FROM THE USER:
+${typeof occasionDetails === "string"
+  ? occasionDetails.slice(0, 500)
+  : "None provided"}
 
 USER'S WARDROBE:
 ${JSON.stringify(wardrobeForAI, null, 2)}
