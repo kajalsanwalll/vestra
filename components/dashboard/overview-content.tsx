@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import FittingRoom from "@/components/dashboard/fitting-room";
 import { ArrowUpRight, Shirt } from "lucide-react";
 import FashionAvatar from "@/components/avatar/fashion-avatar";
 
