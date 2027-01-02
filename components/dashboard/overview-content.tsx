@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import FittingRoom from "@/components/dashboard/fitting-room";
 import { ArrowUpRight, Shirt } from "lucide-react";
-import FashionAvatar from "@/components/avatar/fashion-avatar";
 
 type WardrobeItem = {
   id: string;
@@ -80,35 +79,12 @@ export default function OverviewContent() {
         </h1>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_0.85fr]">
-        {/* Avatar */}
-        <section>
-          <FashionAvatar heightCm={profile?.heightCm} />
+      <div className="space-y-10">
 
-          <div className="mt-4 flex items-center justify-between border-b border-[#382C27]/10 pb-4">
-            <div>
-              <p className="text-[9px] uppercase tracking-[0.2em] text-[#A3978D]">
-                Your avatar
-              </p>
-              <p className="mt-1 text-xs text-[#382C27]">
-                {profile?.heightCm
-                  ? `${profile.heightCm} cm`
-                  : "Height not set"}
-                {profile?.weightKg
-                  ? ` · ${profile.weightKg} kg`
-                  : ""}
-              </p>
-            </div>
-
-            <Link
-              href="/dashboard/setup"
-              className="text-[9px] uppercase tracking-[0.16em] text-[#907968] hover:text-[#382C27]"
-            >
-              Edit measurements
-            </Link>
-          </div>
-        </section>
-
+        <div className="mt-8">
+       <FittingRoom />
+        </div>
+               
         {/* Wardrobe selection */}
         <section className="min-w-0">
           <div className="flex items-end justify-between">
