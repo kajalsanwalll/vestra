@@ -2,6 +2,7 @@
 
 import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
+import StylistContent from "@/components/stylist/stylist-content";
 import TryOnContent from "@/components/dashboard/try-on-content";
 import { LayoutDashboard,Shirt,Sparkles,BookHeart, Settings, Search, Bell, Plus, Upload, Menu, X, ArrowUpRight, Trash2, ImagePlus,Layers3, Footprints, ShoppingBag, ShirtIcon, Heart, FolderHeart,} from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
@@ -45,7 +46,7 @@ const categoryFromDb: Record<string, string> = {
 export default function DashboardShell({
   view = "wardrobe",
 }: {
-  view?: "overview" | "wardrobe" | "try-on";
+  view?: "overview" | "wardrobe" | "stylist" | "lookbook";
 }) {
   const [activeCategory, setActiveCategory] = useState("All pieces");
   const [items, setItems] = useState<WardrobeItem[]>([]);
@@ -337,7 +338,13 @@ export default function DashboardShell({
       : items.filter((item) => item.category === category).length;
 
   const pageTitle =
-    view === "overview" ? "Overview" : "My wardrobe";
+  view === "overview"
+    ? "Overview"
+    : view === "wardrobe"
+    ? "My wardrobe"
+    : view === "stylist"
+    ? "AI stylist"
+    : "My lookbook";
   if (view === "try-on") {
    return <TryOnContent />;
   }  
@@ -392,8 +399,11 @@ export default function DashboardShell({
               item.href ===
               (view === "overview"
                 ? "/dashboard"
-                : "/dashboard/wardrobe");
-
+                : view === "wardrobe"
+                ? "/dashboard/wardrobe"
+                : view === "stylist"
+                ? "/dashboard/stylist"
+            : "/dashboard/lookbook");
             return (
               <Link
                 key={item.label}
@@ -829,6 +839,7 @@ export default function DashboardShell({
               </section>
             </>
           )}
+          {view === "stylist" && <StylistContent />}
         </div>
       </main>
     </div>
