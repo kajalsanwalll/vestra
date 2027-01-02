@@ -32,6 +32,8 @@ model User {
   lastName  String?
   imageUrl  String?
   heightCm Int?
+  referenceImageUrl      String?
+  referenceImagePublicId String?
   weightKg Float?
 
   wardrobeItems WardrobeItem[]
