@@ -40,13 +40,15 @@ export async function GET() {
     const user = await getOrCreateUser(userId);
 
     return NextResponse.json({
-      profile: {
-        heightCm: user.heightCm,
-        weightKg: user.weightKg,
-        isComplete:
-          user.heightCm !== null && user.weightKg !== null,
-      },
-    });
+   profile: {
+    heightCm: user.heightCm,
+    weightKg: user.weightKg,
+    referenceImageUrl: user.referenceImageUrl,
+    referenceImagePublicId: user.referenceImagePublicId,
+    isComplete:
+      user.heightCm !== null && user.weightKg !== null,
+  },
+ });
   } catch (error) {
     console.error("Profile GET error:", error);
 
